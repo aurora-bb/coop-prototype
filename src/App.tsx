@@ -2,6 +2,7 @@ import {
   Dispatch,
   FormEvent,
   Fragment,
+  ReactNode,
   SetStateAction,
   useCallback,
   useEffect,
@@ -983,8 +984,7 @@ function CartStep({
   const [couponOpen, setCouponOpen] = useState(appliedCoupons.length > 0)
   const [coupon, setCoupon] = useState("")
   const [couponError, setCouponError] = useState("")
-  const [unavailableInfoModalOpen, setUnavailableInfoModalOpen] = useState(false)
-  const [showStockError, setShowStockError] = useState(false)
+  const [showProductError, setShowProductError] = useState(false)
   const [quantityActions, setQuantityActions] = useState<
     Record<number, -1 | 1>
   >({})
@@ -1033,7 +1033,9 @@ function CartStep({
   const couponLimitReached = appliedCoupons.length === 3
 
   const soldOutItems = visibleItems.filter((item) => item.soldOut)
-  const overStockCount = visibleItems.filter(overStock).length
+  const overStockItems = availableItems.filter(overStock)
+  const overStockCount = overStockItems.length
+  const hasProductErrors = soldOutItems.length > 0 || overStockCount > 0
 
   useEffect(() => {
     return () => {
@@ -1096,7 +1098,7 @@ function CartStep({
   const renderCard = (item: CartItem) => {
             const line = linePrice(item, appliedCoupons)
             return (
-            <article className="cart-card" key={item.id}>
+            <article className="cart-card" id={`cart-item-${item.id}`} key={item.id}>
               <img
                 className="cart-product-image"
                 src={item.image}
@@ -1273,19 +1275,6 @@ function CartStep({
   return (
     <>
       <h1>Dine varer</h1>
-      {soldOutItems.length > 0 && (
-        <UnavailableSection
-          items={soldOutItems}
-          appliedCoupons={appliedCoupons}
-          className="cart-unavailable-section"
-          favoriteItems={favoriteItems}
-          onToggleFavorite={onToggleFavorite}
-          onMoreInfo={() => setUnavailableInfoModalOpen(true)}
-          onRemoveAll={() =>
-            onRemoveItems(soldOutItems.map((item) => item.id))
-          }
-        />
-      )}
       {storeHeading && (
         <ClickAndCollectHeading
           label={storeHeading.label}
@@ -1422,115 +1411,206 @@ function CartStep({
         </div>
       </div>
 
+      {soldOutItems.length > 0 && (
+        <UnavailableSection
+          items={soldOutItems}
+          favoriteItems={favoriteItems}
+          onToggleFavorite={onToggleFavorite}
+          onRemove={onRemove}
+          onRemoveAll={() =>
+            onRemoveItems(soldOutItems.map((item) => item.id))
+          }
+        />
+      )}
+
+      <div aria-live="assertive">
+        {showProductError && hasProductErrors && (
+          <ProductErrorMessage
+            overStockItems={overStockItems}
+            unavailableItems={soldOutItems}
+          />
+        )}
+      </div>
+
       <div className="checkout-actions single-action">
         <button
           className="button-next"
           type="button"
           onClick={() => {
-            if (overStockCount > 0) {
-              setShowStockError(true)
+            if (hasProductErrors || availableItems.length === 0) {
+              setShowProductError(true)
               return
             }
             onNext()
           }}
-          disabled={!availableItems.length}
         >
           Neste
         </button>
-        {showStockError && overStockCount > 0 && (
+        {showProductError && !hasProductErrors && availableItems.length === 0 && (
           <p className="unavailable-button-message" role="status">
-            {overStockCount === 1
-              ? "Én vare i handlekurven har høyere antall enn vi har på lager."
-              : "Flere varer i handlekurven har høyere antall enn vi har på lager."}
+            Handlekurven din er tom. Legg til en vare for å gå videre.
           </p>
         )}
       </div>
-      {unavailableInfoModalOpen && (
-        <ShipmentSourceModal
-          source="Info om levering"
-          onClose={() => setUnavailableInfoModalOpen(false)}
-        />
-      )}
     </>
   )
 }
 
-// "Varer som ikke kan leveres" panel, used in both the cart and delivery step
-// (Figma: Cannot be delivered, node 427:56939).
+// Product name in the step 1 error message. Scrolls to the product and
+// focuses its quantity field (or the remove button for unavailable items).
+function ProductErrorLink({ item }: { item: CartItem }) {
+  return (
+    <button
+      className="product-error-link"
+      type="button"
+      onClick={() => {
+        const row = document.getElementById(`cart-item-${item.id}`)
+        if (!row) return
+        row.scrollIntoView({ behavior: "smooth", block: "center" })
+        row
+          .querySelector<HTMLElement>(".quantity-input, .remove-item")
+          ?.focus({ preventScroll: true })
+      }}
+    >
+      {item.name}
+    </button>
+  )
+}
+
+// Error shown when "Neste" is clicked in step 1 with products above stock or
+// unavailable products (Figma: StatusMessage, nodes 1026:27706 / 1026:28057
+// for one / several products above stock, 1026:27631 / 1023:27404 for one /
+// several unavailable products and 1023:27036 for both kinds).
+function ProductErrorMessage({
+  overStockItems,
+  unavailableItems,
+}: {
+  overStockItems: CartItem[]
+  unavailableItems: CartItem[]
+}) {
+  const errorCount = overStockItems.length + unavailableItems.length
+  const stockLine = (item: CartItem) => (
+    <>
+      Vi har kun {item.stock} igjen av <ProductErrorLink item={item} />.
+    </>
+  )
+  const unavailableLine = (item: CartItem) => (
+    <>
+      <ProductErrorLink item={item} />{" "}
+      {item.unavailableLabel ? "kan ikke leveres." : "er utsolgt."}
+    </>
+  )
+  // A single product error is shown as a sentence, several as a bulleted list.
+  const singleError = errorCount === 1
+  const singleStockError = singleError && overStockItems.length === 1
+  const varen = singleError ? "varen" : "varene"
+
+  const heading =
+    overStockItems.length === 0
+      ? `${errorCount} ${errorCount === 1 ? "vare" : "varer"} kan ikke leveres`
+      : unavailableItems.length === 0
+        ? "Ikke nok på lager"
+        : "Utilgjengelige varer eller antall"
+  const action =
+    overStockItems.length === 0
+      ? `Fjern ${varen} for å gå videre.`
+      : `Reduser antallet eller fjern ${varen} for å gå videre.`
+  const body: ReactNode = singleError ? (
+    <p>
+      {singleStockError
+        ? stockLine(overStockItems[0])
+        : unavailableLine(unavailableItems[0])}
+    </p>
+  ) : (
+    <ul className="product-error-list">
+      {overStockItems.map((item) => (
+        <li key={item.id}>{stockLine(item)}</li>
+      ))}
+      {unavailableItems.map((item) => (
+        <li key={item.id}>{unavailableLine(item)}</li>
+      ))}
+    </ul>
+  )
+
+  return (
+    <div
+      className="status-message status-message-danger product-error-message"
+      role="alert"
+    >
+      <p className="status-message-heading">
+        <img src={assetUrl("assets/general-warning-critical.svg")} alt="" />
+        {heading}
+      </p>
+      {body}
+      <p className={singleStockError ? "product-error-action" : undefined}>
+        {action}
+      </p>
+    </div>
+  )
+}
+
+// "Varer som ikke kan leveres" panel at the bottom of the cart and delivery
+// step (Figma: .UnavailableProducts_DeliveryError, node 1005:24795).
 function UnavailableSection({
   items,
-  appliedCoupons,
-  className = "",
   favoriteItems,
   onToggleFavorite,
-  onMoreInfo,
+  onRemove,
   onRemoveAll,
 }: {
   items: CartItem[]
-  appliedCoupons: string[]
-  className?: string
   favoriteItems: Record<number, boolean>
   onToggleFavorite: (id: number) => void
-  onMoreInfo: () => void
+  onRemove: (id: number) => void
   onRemoveAll: () => void
 }) {
   return (
     <section
-      className={`unavailable-section ${className}`}
+      className="unavailable-section"
       aria-labelledby="unavailable-heading"
     >
       <div className="unavailable-heading">
         <h2 id="unavailable-heading">Varer som ikke kan leveres</h2>
-        <div className="unavailable-actions">
-          <button
-            className="unavailable-link"
-            type="button"
-            aria-haspopup="dialog"
-            aria-label="Mer info om levering"
-            onClick={onMoreInfo}
-          >
-            <img src={assetUrl("assets/unavailable-more-info.svg")} alt="" />
-            Mer info
-          </button>
-          <button
-            className="unavailable-link"
-            type="button"
-            aria-label="Fjern alle varer som ikke kan leveres"
-            onClick={onRemoveAll}
-          >
-            <img src={assetUrl("assets/unavailable-remove-all.svg")} alt="" />
-            Fjern alle
-          </button>
-        </div>
+        <button
+          className="unavailable-remove-all"
+          type="button"
+          aria-label="Fjern alle varer som ikke kan leveres"
+          onClick={onRemoveAll}
+        >
+          <img src={assetUrl("assets/unavailable-remove-all.svg")} alt="" />
+          Fjern alle
+        </button>
+      </div>
+      <div className="unavailable-message">
+        <img src={assetUrl("assets/general-warning-info.svg")} alt="" />
+        <p>Varene under kan dessverre ikke leveres. Fjern varene for å gå videre.</p>
       </div>
       <ul className="unavailable-list">
         {items.map((item) => (
-          <li className="unavailable-product" key={item.id}>
+          <li
+            className="unavailable-product"
+            id={`cart-item-${item.id}`}
+            key={item.id}
+          >
             <img
               className="unavailable-product-image"
               src={item.image}
               alt={item.name}
             />
             <div className="unavailable-product-content">
-              <div className="unavailable-product-info">
+              <div>
                 <p className="unavailable-product-name">{item.name}</p>
-                {(item.size || item.color) && (
+                {item.size && (
                   <p className="unavailable-product-description">
-                    {[
-                      item.size && `Størrelse: ${item.size}`,
-                      item.color && `Farge: ${item.color}`,
-                    ]
-                      .filter(Boolean)
-                      .join(", ")}
+                    Størrelse: {item.size}
                   </p>
                 )}
-                <p className="unavailable-product-price">
-                  {formatPrice(linePrice(item, appliedCoupons).full)}
-                </p>
+                {item.color && (
+                  <p className="unavailable-product-description">
+                    Farge: {item.color}
+                  </p>
+                )}
               </div>
-              <p className="unavailable-product-description">
-                Antall: {item.quantity}
-              </p>
               <div className="unavailable-product-bottom">
                 <span className="sold-out-tag">
                   <img
@@ -1539,10 +1619,21 @@ function UnavailableSection({
                   />
                   {item.unavailableLabel ?? "Utsolgt"}
                 </span>
-                <FavoriteButton
-                  favorite={Boolean(favoriteItems[item.id])}
-                  onToggle={() => onToggleFavorite(item.id)}
-                />
+                <div className="unavailable-product-actions">
+                  <FavoriteButton
+                    favorite={Boolean(favoriteItems[item.id])}
+                    onToggle={() => onToggleFavorite(item.id)}
+                  />
+                  <button
+                    className="remove-item"
+                    type="button"
+                    aria-label={`Fjern ${item.name}`}
+                    title="Fjern varen"
+                    onClick={() => onRemove(item.id)}
+                  >
+                    <img src={assetUrl("assets/unavailable-trash.svg")} alt="" />
+                  </button>
+                </div>
               </div>
             </div>
           </li>
@@ -2217,29 +2308,6 @@ const warehouseFaqs = [
   },
 ]
 
-const unavailableDeliveryFaqs = [
-  {
-    question: "Hvorfor kan ikke varen leveres?",
-    answer:
-      "Varen kan være utsolgt, eller så finner vi ingen leveringsmåte som passer for den til adressen din. Det kan ha flere årsaker, for eksempel varens størrelse, hvor du bor eller hvilke leveringsmetoder som er tilgjengelige akkurat nå. Dette kan være midlertidig.",
-  },
-  {
-    question: "Kan jeg hente varen i butikk i stedet?",
-    answer:
-      "Mange varer er tilgjengelige i butikk, også når de ikke kan sendes hjem til deg. Gå til produktsiden og trykk «Klikk og hent». Gå til kassen og fullfør kjøpet som en Klikk og hent-bestilling.",
-  },
-  {
-    question: "Kan jeg lagre varen til senere?",
-    answer:
-      "Ja, trykk på hjertet ved varen for å lagre den i favorittene dine. Da finner du den raskt igjen og kan kjøpe den når den er tilgjengelig.",
-  },
-  {
-    question: "Kommer varen tilbake på lager?",
-    answer:
-      "Mange varer kommer tilbake, men vi kan ikke alltid si når. Gå til produktsiden og trykk «Overvåk», så får du en e-post når varen er tilbake på nettlageret. Sesong- og kampanjevarer blir ofte ikke tatt inn igjen.",
-  },
-]
-
 const sourceModalContent = {
   "Fra sentrallager": {
     title: "Sendes fra sentrallager",
@@ -2252,12 +2320,6 @@ const sourceModalContent = {
     message:
       "Disse varene har vi ikke på sentrallageret, men de finnes i en av Obs-butikkene våre. Derfor sender vi dem direkte fra butikken, som en egen pakke. Slik gjør vi flere av varene våre tilgjengelige for deg i nettbutikken.",
     faqs: shipmentFaqs,
-  },
-  "Info om levering": {
-    title: "Varer som ikke kan leveres",
-    message:
-      "Varer merket med «Utsolgt» eller «Kan ikke leveres» kan dessverre ikke kjøpes i nettbutikken akkurat nå. De blir ikke med i bestillingen, og du betaler ikke for dem. Du kan fullføre resten av kjøpet som vanlig.",
-    faqs: unavailableDeliveryFaqs,
   },
 } as const
 
@@ -2399,19 +2461,6 @@ function DeliveryStep({
   return (
     <>
       <h1>Leveringsalternativer</h1>
-      {unavailableItems.length > 0 && (
-        <UnavailableSection
-          items={unavailableItems}
-          appliedCoupons={appliedCoupons}
-          className="delivery-unavailable-section"
-          favoriteItems={favoriteItems}
-          onToggleFavorite={onToggleFavorite}
-          onMoreInfo={() => setSourceModal("Info om levering")}
-          onRemoveAll={() =>
-            onRemoveItems(unavailableItems.map((item) => item.id))
-          }
-        />
-      )}
       {visiblePackages.length > 1 && (
         <div className="split-notice" role="status">
           <img src={assetUrl("assets/step3-obs/48d56.svg")} alt="" />
@@ -2466,6 +2515,17 @@ function DeliveryStep({
           </Fragment>
         ))}
       </div>
+      {unavailableItems.length > 0 && (
+        <UnavailableSection
+          items={unavailableItems}
+          favoriteItems={favoriteItems}
+          onToggleFavorite={onToggleFavorite}
+          onRemove={(id) => onRemoveItems([id])}
+          onRemoveAll={() =>
+            onRemoveItems(unavailableItems.map((item) => item.id))
+          }
+        />
+      )}
       <div className="checkout-actions">
         <button className="button-back" type="button" onClick={onBack}>
           Tilbake

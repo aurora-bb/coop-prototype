@@ -2434,6 +2434,49 @@ button.header-button:hover {
   color: #36020b;
 }
 
+/* Step 1 error above "Neste" (Figma: StatusMessage, node 1026:27706). */
+.product-error-message {
+  gap: 8px;
+  margin-top: 20px;
+  border-radius: 8px;
+  padding: 20px;
+  color: #36020b;
+}
+
+.product-error-message .status-message-heading {
+  gap: 8px;
+  letter-spacing: 0.024px;
+}
+
+.product-error-message .product-error-action {
+  margin-top: 4px;
+}
+
+.product-error-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 24px;
+  list-style: disc;
+}
+
+.product-error-link {
+  display: inline;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.product-error-link:hover {
+  text-decoration-thickness: 2px;
+}
+
 .status-message-heading {
   display: flex;
   align-items: center;
@@ -2879,23 +2922,16 @@ button.header-button:hover {
   color: #36020b;
 }
 
-/* "Varer som ikke kan leveres" panel in the cart and delivery step
-   (Figma: Cannot be delivered, node 427:56939). */
+/* "Varer som ikke kan leveres" panel at the bottom of step 1 and 3
+   (Figma: .UnavailableProducts_DeliveryError, node 1005:24795). */
 .unavailable-section {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  margin-bottom: 32px;
-  border: 1px solid #9cf;
+  margin-top: 20px;
   border-radius: 8px;
-  background: #dbecff;
+  background: #fff;
   padding: 20px;
-}
-
-/* At the top of step 1 and 3, with the same gap as between the cart cards. */
-.cart-unavailable-section,
-.delivery-unavailable-section {
-  margin-bottom: 16px;
 }
 
 .unavailable-heading {
@@ -2907,46 +2943,68 @@ button.header-button:hover {
 }
 
 .unavailable-heading h2 {
+  flex: 1 0 0;
+  min-width: 0;
   font-family: 'Coop Sans:Semibold', Arial, sans-serif;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 600;
   line-height: 1.5;
-  letter-spacing: 0.0255px;
+  letter-spacing: 0.027px;
 }
 
-.unavailable-actions {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.unavailable-link {
+.unavailable-remove-all {
   display: inline-flex;
+  min-width: 92px;
+  height: 39px;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid #036;
+  border-radius: 9999px;
   background: transparent;
-  padding: 0;
+  padding: 7px 14px;
   color: #004080;
+  font-family: 'Coop Sans:Medium', Arial, sans-serif;
   font-size: 16px;
   line-height: 1.3;
   letter-spacing: 0.08px;
   white-space: nowrap;
 }
 
-.unavailable-link img {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 16px;
+.unavailable-remove-all:hover {
+  background: #dbecff;
 }
 
-.unavailable-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 2px;
+.unavailable-remove-all img {
+  width: 21px;
+  height: 21px;
+  flex: 0 0 21px;
+}
+
+.unavailable-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border: 1px solid #9cf;
+  border-radius: 8px;
+  background: #dbecff;
+  padding: 20px 44px 20px 20px;
+  color: #1f1f1f;
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: 0.08px;
+}
+
+.unavailable-message img {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
 }
 
 .unavailable-list {
   overflow: hidden;
   margin: 0;
+  border: 1px solid #d4d4d4;
   border-radius: 8px;
   background: #fff;
   padding: 0;
@@ -2954,23 +3012,28 @@ button.header-button:hover {
 }
 
 .unavailable-product {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 16px;
-  margin: 0 20px;
-  border-bottom: 1px solid #d4d4d4;
-  padding: 20px 0;
+  padding: 16px;
 }
 
-.unavailable-product:last-child {
-  border-bottom: 0;
+/* Divider inset 16px on both sides, as in Figma. */
+.unavailable-product + .unavailable-product::before {
+  position: absolute;
+  top: 0;
+  right: 16px;
+  left: 16px;
+  border-top: 1px solid #d4d4d4;
+  content: "";
 }
 
 .unavailable-product-image {
-  width: 56px;
-  height: 56px;
-  flex: 0 0 56px;
-  object-fit: cover;
+  width: 88px;
+  height: 88px;
+  flex: 0 0 88px;
+  object-fit: contain;
   opacity: 0.3;
 }
 
@@ -2979,12 +3042,12 @@ button.header-button:hover {
   min-width: 0;
   flex: 1;
   flex-direction: column;
-  gap: 8px;
+  gap: 16px;
   color: #5c5c5c;
 }
 
-.unavailable-product-name,
-.unavailable-product-price {
+.unavailable-product-name {
+  min-height: 28px;
   font-family: 'Coop Sans:Medium', Arial, sans-serif;
   font-size: 16px;
   font-weight: 500;
@@ -3002,7 +3065,29 @@ button.header-button:hover {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px 8px;
+}
+
+.unavailable-product-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+@media (max-width: 620px) {
+  .unavailable-message {
+    padding-right: 20px;
+  }
+
+  .unavailable-product-image {
+    width: 56px;
+    height: 56px;
+    flex-basis: 56px;
+  }
+
+  .unavailable-product-actions {
+    gap: 4px;
+  }
 }
 
 /* ---------- Toast ---------- */
